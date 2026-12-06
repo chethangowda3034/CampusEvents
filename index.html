@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Campus Event Portal — Powered by UiPath Maestro</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col items-center p-6">
+
+  <header class="w-full max-w-3xl flex justify-between items-center py-4 border-b border-slate-800 mb-8">
+    <h1 class="text-xl font-bold text-orange-400">CampusEvents <span class="text-xs text-slate-400 font-normal">AI Verified</span></h1>
+    <button onclick="showSection('home')" class="text-sm text-slate-300 hover:text-white">Home</button>
+  </header>
+
+  <!-- 1. LANDING VIEW -->
+  <main id="home" class="w-full max-w-3xl grid md:grid-cols-2 gap-6">
+    <div class="bg-slate-900 border border-slate-800 rounded-xl p-6 flex flex-col justify-between">
+      <div>
+        <h2 class="text-lg font-semibold mb-2">Host an Event</h2>
+        <p class="text-sm text-slate-400 mb-6">Sign in with Google Drive to generate a verified registration link, auto-check UPI screenshots, and track live counts.</p>
+      </div>
+      <button onclick="initGoogleAuth()" class="w-full bg-orange-500 hover:bg-orange-600 text-white font-medium py-2.5 rounded-lg">
+        Sign in with Google Drive
+      </button>
+    </div>
+
+    <div class="bg-slate-900 border border-slate-800 rounded-xl p-6 flex flex-col justify-between">
+      <div>
+        <h2 class="text-lg font-semibold mb-2">Join an Event</h2>
+        <p class="text-sm text-slate-400 mb-4">Have an event link or code? Upload your UPI payment receipt for instant AI verification.</p>
+        <input id="eventCodeInput" type="text" placeholder="Paste Event Code (SheetID|FolderID)" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm mb-4" />
+      </div>
+      <button onclick="openJoinFromCode()" class="w-full bg-slate-800 hover:bg-slate-700 text-white font-medium py-2.5 rounded-lg">
+        Proceed to Register
+      </button>
+    </div>
+  </main>
+
+  <!-- 2. HOST & LIVE DASHBOARD VIEW -->
+  <section id="hostSection" class="hidden w-full max-w-3xl space-y-6">
+    <div class="bg-slate-900 border border-slate-800 rounded-xl p-6">
+      <h2 class="text-lg font-semibold mb-4">Create New Event Workspace</h2>
+      <form id="hostForm" class="grid md:grid-cols-2 gap-4">
+        <input name="eventName" required placeholder="Event Name (e.g., CodeSprint)" class="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm" />
+        <input name="organizerUSN" required placeholder="Organizer USN (e.g., 4SN23CB008)" class="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm" />
+        <input name="upiId" required placeholder="Receiver UPI ID (e.g., name@okaxis)" class="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm" />
+        <input name="fee" type="number" required placeholder="Fee in INR (e.g., 100)" class="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm" />
+        <input name="deadline" type="datetime-local" required class="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm md:col-span-2" />
+        <button type="submit" class="md:col-span-2 bg-orange-500 hover:bg-orange-600 py-2.5 rounded-lg font-medium text-sm">
+          Create Drive Folder & Generate Shareable Link
+        </button>
+      </form>
+      <div id="hostResult" class="hidden mt-4 p-3 bg-slate-800 rounded-lg text-xs break-all"></div>
+    </div>
+
+    <!-- Live Dashboard Counters -->
+    <div class="bg-slate-900 border border-slate-800 rounded-xl p-6">
+      <div class="flex justify-between items-center mb-4">
+        <h3 class="font-semibold">Live Verification Dashboard</h3>
+        <input id="dashSheetId" placeholder="Enter Event Sheet ID" class="bg-slate-800 border border-slate-700 rounded px-2.5 py-1 text-xs" />
+        <button onclick="loadDashboard()" class="bg-slate-800 hover:bg-slate-700 px-3 py-1 rounded text-xs">Refresh</button>
+      </div>
+      <div class="grid grid-cols-3 gap-4 text-center mb-4">
+        <div class="bg-slate-800 p-3 rounded-lg"><div id="verifiedCount" class="text-2xl font-bold text-emerald-400">0</div><div class="text-xs text-slate-400">Verified</div></div>
+        <div class="bg-slate-800 p-3 rounded-lg"><div id="totalRevenue" class="text-2xl font-bold text-orange-400">₹0</div><div class="text-xs text-slate-400">Collected</div></div>
+        <div class="bg-slate-800 p-3 rounded-lg"><div id="rejectedCount" class="text-2xl font-bold text-rose-400">0</div><div class="text-xs text-slate-400">Rejected</div></div>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-xs">
+          <thead class="text-slate-400 border-b border-slate-800">
+            <tr><th class="py-2">Name</th><th>USN</th><th>UTR</th><th>Amount</th><th>Status</th></tr>
+          </thead>
+          <tbody id="ledgerBody" class="divide-y divide-slate-800"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. JOIN EVENT VIEW -->
+  <section id="joinSection" class="hidden w-full max-w-xl bg-slate-900 border border-slate-800 rounded-xl p-6">
+    <h2 class="text-lg font-semibold mb-1">Event Registration</h2>
+    <p id="joinEventTag" class="text-xs text-orange-400 mb-4"></p>
+    <form id="joinForm" class="space-y-3">
+      <input name="name" required placeholder="Full Name" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm" />
+      <input name="usn" required placeholder="USN (e.g., 4SN23CB008)" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm" />
+      <input name="email" type="email" required placeholder="College Email (for pass & status)" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm" />
+      <input name="team" placeholder="Team Members (optional, comma-separated)" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm" />
+      <div>
+        <label class="block text-xs text-slate-400 mb-1">Upload UPI Payment Screenshot (UTR & Timestamp must be visible)</label>
+        <input id="screenshotFile" type="file" accept="image/*" required class="w-full text-xs text-slate-300" />
+      </div>
+      <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-700 py-2.5 rounded-lg font-medium text-sm">
+        Submit & Verify Payment with AI
+      </button>
+    </form>
+    <p id="joinStatus" class="mt-4 text-xs text-center text-slate-300"></p>
+  </section>
+
+  <script>
+    const GOOGLE_CLIENT_ID = "97593968816-2di55vc32nk7d1n9gmhajlsjq7tg5uvt.apps.googleusercontent.com";
+    let googleAccessToken = null;
+    let activeSheetId = "";
+    let activeFolderId = "";
+
+    function showSection(id) {
+      ['home', 'hostSection', 'joinSection'].forEach(s => document.getElementById(s).classList.add('hidden'));
+      document.getElementById(id).classList.remove('hidden');
+    }
+
+    // Auto-open Join view if URL has ?sheetId=...&folderId=...
+    window.onload = () => {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('sheetId') && params.get('folderId')) {
+        activeSheetId = params.get('sheetId');
+        activeFolderId = params.get('folderId');
+        document.getElementById('joinEventTag').innerText = `Event Ref: ${activeSheetId}`;
+        showSection('joinSection');
+      }
+    };
+
+    function openJoinFromCode() {
+      const [sheetId, folderId] = document.getElementById('eventCodeInput').value.trim().split('|');
+      if (!sheetId || !folderId) return alert("Invalid Event Code format.");
+      activeSheetId = sheetId;
+      activeFolderId = folderId;
+      document.getElementById('joinEventTag').innerText = `Event Ref: ${activeSheetId}`;
+      showSection('joinSection');
+    }
+
+    // Google Drive OAuth Login for Organizer
+    function initGoogleAuth() {
+      const client = google.accounts.oauth2.initTokenClient({
+        client_id: GOOGLE_CLIENT_ID,
+        scope: 'https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/spreadsheets.readonly',
+        callback: (resp) => {
+          if (resp.access_token) {
+            googleAccessToken = resp.access_token;
+            showSection('hostSection');
+          }
+        },
+      });
+      client.requestAccessToken();
+    }
+
+    // Trigger UiPath Maestro via Serverless Function
+    async function triggerMaestro(action, payload) {
+      const res = await fetch('/api/trigger', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action, payload }),
+      });
+      return res.json();
+    }
+
+    // Host Form Submit
+    document.getElementById('hostForm').onsubmit = async (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const payload = Object.fromEntries(fd.entries());
+      payload.googleToken = googleAccessToken;
+
+      const out = await triggerMaestro('HOST', payload);
+      const resBox = document.getElementById('hostResult');
+      resBox.classList.remove('hidden');
+      resBox.innerText = out.success
+        ? `Workspace creation started (Job: ${out.jobId}). Check your Google Drive in 15 seconds for your SheetID & FolderID.`
+        : `Error: ${JSON.stringify(out)}`;
+    };
+
+    // Join Form Submit (Convert image to Base64 or upload to Drive, then trigger Maestro)
+    document.getElementById('joinForm').onsubmit = async (e) => {
+      e.preventDefault();
+      const statusEl = document.getElementById('joinStatus');
+      statusEl.innerText = "Uploading receipt & running AI payment verification...";
+
+      const file = document.getElementById('screenshotFile').files[0];
+      const reader = new FileReader();
+      reader.onload = async () => {
+        const fd = new FormData(e.target);
+        const payload = {
+          SheetID: activeSheetId,
+          ScreenshotsFolderID: activeFolderId,
+          ParticipantName: fd.get('name'),
+          USN: fd.get('usn'),
+          Email: fd.get('email'),
+          TeamMembers: fd.get('team'),
+          FileName: file.name,
+          ImageBase64: reader.result.split(',')[1]
+        };
+        const out = await triggerMaestro('JOIN', payload);
+        statusEl.innerText = out.success
+          ? "✅ Submitted! Maestro AI is verifying your UTR & timestamp. Check your email in 30 seconds."
+          : "❌ Submission failed. Please try again.";
+      };
+      reader.readAsDataURL(file);
+    };
+
+    // Load Organizer Dashboard directly from Google Sheet
+    async function loadDashboard() {
+      const sheetId = document.getElementById('dashSheetId').value.trim();
+      if (!sheetId || !googleAccessToken) return alert("Sign in with Google and enter Sheet ID.");
+      const url = `https://sheets.googleapis.com/v4/spreadsheets/${sheetId}/values/Registrations!A2:L200`;
+      const res = await fetch(url, { headers: { Authorization: `Bearer ${googleAccessToken}` } });
+      const data = await res.json();
+      const rows = data.values || [];
+
+      let verified = 0, revenue = 0, rejected = 0;
+      const tbody = document.getElementById('ledgerBody');
+      tbody.innerHTML = '';
+
+      rows.forEach(r => {
+        const [id, ts, name, usn, email, team, link, utr, amt, payTime, status] = r;
+        if (status === 'Verified') { verified++; revenue += parseFloat(amt || 0); }
+        if (status === 'Rejected') rejected++;
+        tbody.innerHTML += `<tr><td class="py-2">${name||''}</td><td>${usn||''}</td><td>${utr||'-'}</td><td>₹${amt||0}</td><td>${status||''}</td></tr>`;
+      });
+
+      document.getElementById('verifiedCount').innerText = verified;
+      document.getElementById('totalRevenue').innerText = `₹${revenue}`;
+      document.getElementById('rejectedCount').innerText = rejected;
+    }
+  </script>
+</body>
+</html>
