@@ -85,7 +85,7 @@
     <form id="joinForm" class="space-y-3">
       <input name="name" required placeholder="Full Name" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm" />
       <input name="usn" required placeholder="USN (e.g., 4SN23CB008)" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm" />
-      <input name="email" type="email" required placeholder="College Email (for pass & status)" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm" />
+      <input name="email" type="email" required placeholder="College Email (e.g., name@college.edu)" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm" />
       <input name="team" placeholder="Team Members (optional, comma-separated)" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm" />
       <div>
         <label class="block text-xs text-slate-400 mb-1">Upload UPI Payment Screenshot (UTR & Timestamp must be visible)</label>
@@ -175,6 +175,36 @@
       return res.json();
     }
 
+    // Upload Screenshot directly to Google Drive when signed in
+    async function uploadScreenshotToDrive(file, folderId, accessToken) {
+      const metadata = {
+        name: file.name,
+        ...(folderId ? { parents: [folderId] } : {}),
+      };
+
+      const form = new FormData();
+      form.append(
+        'metadata',
+        new Blob([JSON.stringify(metadata)], { type: 'application/json' })
+      );
+      form.append('file', file);
+
+      const res = await fetch(
+        'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,webViewLink',
+        {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${accessToken}` },
+          body: form,
+        }
+      );
+
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error?.message || 'Google Drive upload failed');
+      }
+      return data.webViewLink || `https://drive.google.com/file/d/${data.id}/view`;
+    }
+
     // Host Form Submit
     document.getElementById('hostForm').onsubmit = async (e) => {
       e.preventDefault();
@@ -190,15 +220,24 @@
         : `Error: ${JSON.stringify(out)}`;
     };
 
-    // Join Form Submit (Convert image to Base64 or upload to Drive, then trigger Maestro)
+    // Join Form Submit (Keeps InputArguments well below UiPath's 10,000-char limit)
     document.getElementById('joinForm').onsubmit = async (e) => {
       e.preventDefault();
       const statusEl = document.getElementById('joinStatus');
-      statusEl.innerText = "Uploading receipt & running AI payment verification...";
+      statusEl.innerText = "Submitting registration & starting AI payment verification...";
 
-      const file = document.getElementById('screenshotFile').files[0];
-      const reader = new FileReader();
-      reader.onload = async () => {
+      try {
+        const file = document.getElementById('screenshotFile').files[0];
+        let screenshotLink = "";
+
+        if (file && googleAccessToken) {
+          screenshotLink = await uploadScreenshotToDrive(
+            file,
+            activeFolderId,
+            googleAccessToken
+          );
+        }
+
         const fd = new FormData(e.target);
         const payload = {
           SheetID: activeSheetId,
@@ -207,15 +246,17 @@
           USN: fd.get('usn'),
           Email: fd.get('email'),
           TeamMembers: fd.get('team'),
-          FileName: file.name,
-          ImageBase64: reader.result.split(',')[1]
+          FileName: file ? file.name : "",
+          ScreenshotLink: screenshotLink,
         };
+
         const out = await triggerMaestro('JOIN', payload);
         statusEl.innerText = out.success
           ? `✅ Submitted! (Job: ${out.jobId}) Maestro AI is verifying your UTR & timestamp. Check your email in 30 seconds.`
           : `❌ Submission failed: ${JSON.stringify(out)}`;
-      };
-      reader.readAsDataURL(file);
+      } catch (err) {
+        statusEl.innerText = `❌ ${err.message}`;
+      }
     };
 
     // Load Organizer Dashboard directly from Google Sheet
