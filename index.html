@@ -30,7 +30,7 @@
       <div>
         <h2 class="text-lg font-semibold mb-2">Join an Event</h2>
         <p class="text-sm text-slate-400 mb-4">Have an event link or code? Upload your UPI payment receipt for instant AI verification.</p>
-        <input id="eventCodeInput" type="text" placeholder="Paste Event Code (SheetID|FolderID)" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm mb-4" />
+        <input id="eventCodeInput" type="text" placeholder="Paste SheetID|FolderID, SheetID, or Event Link" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm mb-4" />
       </div>
       <button onclick="openJoinFromCode()" class="w-full bg-slate-800 hover:bg-slate-700 text-white font-medium py-2.5 rounded-lg">
         Proceed to Register
@@ -95,7 +95,7 @@
         Submit & Verify Payment with AI
       </button>
     </form>
-    <p id="joinStatus" class="mt-4 text-xs text-center text-slate-300"></p>
+    <p id="joinStatus" class="mt-4 text-xs text-center text-slate-300 break-all"></p>
   </section>
 
   <script>
@@ -109,20 +109,41 @@
       document.getElementById(id).classList.remove('hidden');
     }
 
-    // Auto-open Join view if URL has ?sheetId=...&folderId=...
+    // Auto-open Join view if URL has ?sheetId=...(&folderId=...)
     window.onload = () => {
       const params = new URLSearchParams(window.location.search);
-      if (params.get('sheetId') && params.get('folderId')) {
-        activeSheetId = params.get('sheetId');
-        activeFolderId = params.get('folderId');
+      if (params.get('sheetId')) {
+        activeSheetId = params.get('sheetId').trim();
+        activeFolderId = (params.get('folderId') || '').trim();
         document.getElementById('joinEventTag').innerText = `Event Ref: ${activeSheetId}`;
         showSection('joinSection');
       }
     };
 
     function openJoinFromCode() {
-      const [sheetId, folderId] = document.getElementById('eventCodeInput').value.trim().split('|');
-      if (!sheetId || !folderId) return alert("Invalid Event Code format.");
+      const raw = document.getElementById('eventCodeInput').value.trim();
+      if (!raw) return alert("Please enter an Event Code, Sheet ID, or Event Link.");
+
+      let sheetId = "";
+      let folderId = "";
+
+      if (raw.includes('sheetId=')) {
+        try {
+          const url = new URL(raw.startsWith('http') ? raw : `${window.location.origin}${raw.startsWith('/') ? '' : '/'}${raw}`);
+          sheetId = (url.searchParams.get('sheetId') || '').trim();
+          folderId = (url.searchParams.get('folderId') || '').trim();
+        } catch (_) {}
+      } else if (raw.includes('/spreadsheets/d/')) {
+        const match = raw.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
+        sheetId = match ? match[1] : "";
+      } else {
+        const [leftPart, rightPart] = raw.split('|');
+        sheetId = (leftPart || '').trim();
+        folderId = (rightPart || '').trim();
+      }
+
+      if (!sheetId) return alert("Invalid Event Code format.");
+
       activeSheetId = sheetId;
       activeFolderId = folderId;
       document.getElementById('joinEventTag').innerText = `Event Ref: ${activeSheetId}`;
@@ -191,8 +212,8 @@
         };
         const out = await triggerMaestro('JOIN', payload);
         statusEl.innerText = out.success
-          ? "✅ Submitted! Maestro AI is verifying your UTR & timestamp. Check your email in 30 seconds."
-          : "❌ Submission failed. Please try again.";
+          ? `✅ Submitted! (Job: ${out.jobId}) Maestro AI is verifying your UTR & timestamp. Check your email in 30 seconds.`
+          : `❌ Submission failed: ${JSON.stringify(out)}`;
       };
       reader.readAsDataURL(file);
     };
