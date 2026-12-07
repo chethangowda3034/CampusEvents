@@ -3,7 +3,21 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: 'Method not allowed' });
   }
 
-  const { action, payload } = req.body;
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  const action = body.action || 'JOIN';
+  const payload = body.payload && typeof body.payload === 'object'
+    ? body.payload
+    : {
+        sheetId: body.sheetId || '',
+        folderId: body.folderId || '',
+        participantName: body.participantName || '',
+        usn: body.usn || '',
+        email: body.email || '',
+        teamMembers: body.teamMembers || '1',
+        expectedUpiId: body.expectedUpiId || '',
+        expectedFee: body.expectedFee || '',
+        screenshotLink: body.screenshotLink || '',
+      };
 
   const ORG = process.env.UIPATH_ORG_NAME;
   const TENANT = process.env.UIPATH_TENANT_NAME;
@@ -17,6 +31,14 @@ export default async function handler(req, res) {
   const FOLDER_ID = isHost
     ? (process.env.UIPATH_HOST_FOLDER_ID || process.env.UIPATH_FOLDER_ID)
     : process.env.UIPATH_FOLDER_ID;
+
+  if (!ORG || !TENANT || !TOKEN) {
+    return res.status(500).json({ error: 'Missing UiPath Org, Tenant, or Token environment variable' });
+  }
+
+  if (!RELEASE_KEY) {
+    return res.status(500).json({ error: 'Missing UiPath Process ReleaseKey environment variable' });
+  }
 
   if (!FOLDER_ID) {
     return res.status(500).json({ error: 'Missing UiPath Folder ID environment variable' });
@@ -37,7 +59,7 @@ export default async function handler(req, res) {
             ReleaseKey: RELEASE_KEY,
             Strategy: 'ModernJobsCount',
             JobsCount: 1,
-            InputArguments: JSON.stringify(payload ?? {}),
+            InputArguments: JSON.stringify(payload),
           },
         }),
       }
