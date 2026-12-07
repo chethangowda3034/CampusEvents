@@ -71,43 +71,44 @@
         </p>
       </div>
 
-      <!-- Registration Form -->
-      <form id="regForm" onsubmit="submitRegistration(event)" class="space-y-4 opacity-50 pointer-events-none transition">
+      <!-- Registration Form (DIV instead of FORM so page never reloads) -->
+      <div id="regForm" class="space-y-4 opacity-50 pointer-events-none transition">
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label for="participantName" class="block text-xs font-medium text-slate-300 mb-1">Participant Full Name *</label>
-            <input id="participantName" type="text" required placeholder="Chethan Gowda" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-500" />
+            <input id="participantName" type="text" autocomplete="name" placeholder="Chethan Gowda" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-500" />
           </div>
           <div>
             <label for="usn" class="block text-xs font-medium text-slate-300 mb-1">USN / Roll Number *</label>
-            <input id="usn" type="text" required placeholder="4SN23CB008" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm uppercase text-white focus:outline-none focus:border-indigo-500" />
+            <input id="usn" type="text" placeholder="4SN23CB008" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm uppercase text-white focus:outline-none focus:border-indigo-500" />
           </div>
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label for="email" class="block text-xs font-medium text-slate-300 mb-1">Email Address *</label>
-            <input id="email" type="email" required placeholder="you@gmail.com" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-500" />
+            <input id="email" type="email" autocomplete="email" placeholder="you@gmail.com" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-500" />
           </div>
           <div>
             <label for="teamMembers" class="block text-xs font-medium text-slate-300 mb-1">Team Size *</label>
-            <input id="teamMembers" type="number" min="1" max="15" value="1" required class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-500" />
+            <input id="teamMembers" type="number" min="1" max="15" value="1" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-500" />
           </div>
         </div>
 
         <div>
           <label for="receiptFile" class="block text-xs font-medium text-slate-300 mb-1">Upload UPI Payment Screenshot *</label>
-          <input id="receiptFile" type="file" accept="image/*" required class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-slate-300 file:mr-4 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-indigo-600 file:text-white hover:file:bg-indigo-500" />
+          <input id="receiptFile" type="file" accept="image/*" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-slate-300 file:mr-4 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-indigo-600 file:text-white hover:file:bg-indigo-500" />
         </div>
 
         <button
           id="submitRegBtn"
-          type="submit"
+          type="button"
+          onclick="submitRegistration()"
           class="w-full py-3 bg-emerald-600 hover:bg-emerald-500 rounded-xl font-semibold text-sm text-white shadow-lg transition"
         >
           Submit Registration & Verify Payment
         </button>
-      </form>
+      </div>
 
       <div id="regResult" class="hidden mt-5 p-4 rounded-xl text-sm"></div>
     </section>
@@ -121,36 +122,38 @@
         </p>
       </div>
 
-      <form id="hostForm" onsubmit="createEvent(event)" class="space-y-4">
+      <!-- Plain DIV instead of FORM so clicking Create can NEVER trigger a page reload -->
+      <div id="hostForm" class="space-y-4">
         <div>
           <label for="hostEventName" class="block text-xs font-medium text-slate-300 mb-1">Event Name *</label>
-          <input id="hostEventName" type="text" required placeholder="e.g. SSOSC Hackathon 2026" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-500" />
+          <input id="hostEventName" type="text" autocomplete="organization" placeholder="e.g. SSOSC Hackathon 2026" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-500" />
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label for="hostUpiId" class="block text-xs font-medium text-slate-300 mb-1">Receiver UPI ID *</label>
-            <input id="hostUpiId" type="text" required placeholder="clubname@okaxis" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-500" />
+            <input id="hostUpiId" type="text" placeholder="clubname@okaxis" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-500" />
           </div>
           <div>
             <label for="hostFee" class="block text-xs font-medium text-slate-300 mb-1">Registration Fee (₹) *</label>
-            <input id="hostFee" type="number" min="0" required placeholder="50" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-500" />
+            <input id="hostFee" type="number" min="0" placeholder="50" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-500" />
           </div>
         </div>
 
         <div>
           <label for="hostEmail" class="block text-xs font-medium text-slate-300 mb-1">Organizer Email *</label>
-          <input id="hostEmail" type="email" required placeholder="organizer@sitmng.ac.in" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-500" />
+          <input id="hostEmail" type="email" autocomplete="email" placeholder="organizer@sitmng.ac.in" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-500" />
         </div>
 
         <button
           id="createEventBtn"
-          type="submit"
+          type="button"
+          onclick="createEvent()"
           class="w-full py-3 bg-indigo-600 hover:bg-indigo-500 rounded-xl font-semibold text-sm text-white shadow-lg transition"
         >
           Connect Google & Generate 6-Digit Event Code
         </button>
-      </form>
+      </div>
 
       <div id="hostStatus" class="hidden mt-5 p-4 rounded-xl bg-slate-950 border border-slate-800 text-sm"></div>
     </section>
@@ -261,16 +264,23 @@
       });
     }
 
-    async function submitRegistration(e) {
-      if (e && typeof e.preventDefault === "function") {
-        e.preventDefault();
-      }
-      if (!activeSheetId) return;
-
+    async function submitRegistration() {
       const btn = document.getElementById("submitRegBtn");
       const resultEl = document.getElementById("regResult");
+
+      const participantName = document.getElementById("participantName").value.trim();
+      const usn = document.getElementById("usn").value.trim().toUpperCase();
+      const email = document.getElementById("email").value.trim();
+      const teamMembers = String(document.getElementById("teamMembers").value || "1");
       const fileInput = document.getElementById("receiptFile");
-      if (!fileInput.files || !fileInput.files[0]) return;
+
+      if (!activeSheetId) return;
+      if (!participantName || !usn || !email || !fileInput.files || !fileInput.files[0]) {
+        resultEl.className = "mt-5 p-4 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-200 text-sm";
+        resultEl.textContent = "Please fill in all fields and attach your UPI payment screenshot.";
+        resultEl.classList.remove("hidden");
+        return;
+      }
 
       btn.disabled = true;
       btn.textContent = "Uploading & Triggering Verification...";
@@ -282,10 +292,10 @@
         const payload = {
           sheetId: activeSheetId,
           folderId: activeFolderId,
-          participantName: document.getElementById("participantName").value.trim(),
-          usn: document.getElementById("usn").value.trim().toUpperCase(),
-          email: document.getElementById("email").value.trim(),
-          teamMembers: String(document.getElementById("teamMembers").value || "1"),
+          participantName,
+          usn,
+          email,
+          teamMembers,
           expectedUpiId: activeExpectedUpiId,
           expectedFee: activeExpectedFee,
           screenshotLink: screenshotDataUrl
@@ -306,7 +316,12 @@
           <p class="text-xs mt-1">Verification is running. Confirmation will be sent to <strong>${payload.email}</strong> shortly.</p>
         `;
         resultEl.classList.remove("hidden");
-        document.getElementById("regForm").reset();
+
+        document.getElementById("participantName").value = "";
+        document.getElementById("usn").value = "";
+        document.getElementById("email").value = "";
+        document.getElementById("teamMembers").value = "1";
+        fileInput.value = "";
       } catch (err) {
         resultEl.className = "mt-5 p-4 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-200 text-sm";
         resultEl.textContent = `Submission failed: ${err.message}`;
@@ -344,13 +359,7 @@
       });
     }
 
-    async function createEvent(e) {
-      if (e && typeof e.preventDefault === "function") {
-        e.preventDefault();
-      }
-
-      showSection("hostSection");
-
+    async function createEvent() {
       const btn = document.getElementById("createEventBtn");
       const statusEl = document.getElementById("hostStatus");
 
@@ -359,8 +368,14 @@
       const expectedFee = document.getElementById("hostFee").value.trim();
       const organizerEmail = document.getElementById("hostEmail").value.trim();
 
-      btn.disabled = true;
       statusEl.classList.remove("hidden");
+
+      if (!eventName || !expectedUpiId || !expectedFee || !organizerEmail) {
+        statusEl.innerHTML = `<p class="text-rose-400 font-semibold">Please fill in all 4 fields before creating the event.</p>`;
+        return;
+      }
+
+      btn.disabled = true;
       statusEl.innerHTML = `<p class="text-indigo-300">Step 1/4: Opening Google authorization...</p>`;
 
       try {
