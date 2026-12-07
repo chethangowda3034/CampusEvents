@@ -71,7 +71,7 @@
         </p>
       </div>
 
-      <!-- Registration Form (DIV instead of FORM so page never reloads) -->
+      <!-- Registration Container -->
       <div id="regForm" class="space-y-4 opacity-50 pointer-events-none transition">
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
@@ -122,7 +122,6 @@
         </p>
       </div>
 
-      <!-- Plain DIV instead of FORM so clicking Create can NEVER trigger a page reload -->
       <div id="hostForm" class="space-y-4">
         <div>
           <label for="hostEventName" class="block text-xs font-medium text-slate-300 mb-1">Event Name *</label>
@@ -264,6 +263,29 @@
       });
     }
 
+    async function uploadReceiptToDrive(file, folderId, usn) {
+      const dataUrl = await compressImageToDataUrl(file, 1000, 0.8);
+      const base64Image = dataUrl.split(",")[1] || "";
+
+      const res = await fetch("/api/event", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "uploadReceipt",
+          folderId,
+          usn,
+          mimeType: "image/jpeg",
+          base64Image
+        })
+      });
+
+      const data = await res.json();
+      if (!res.ok || !data.success || !data.screenshotLink) {
+        throw new Error(data.error || "Failed to upload receipt to Google Drive");
+      }
+      return data.screenshotLink;
+    }
+
     async function submitRegistration() {
       const btn = document.getElementById("submitRegBtn");
       const resultEl = document.getElementById("regResult");
@@ -283,11 +305,13 @@
       }
 
       btn.disabled = true;
-      btn.textContent = "Uploading & Triggering Verification...";
+      btn.textContent = "Uploading Receipt to Drive...";
       resultEl.classList.add("hidden");
 
       try {
-        const screenshotDataUrl = await compressImageToDataUrl(fileInput.files[0]);
+        const screenshotLink = await uploadReceiptToDrive(fileInput.files[0], activeFolderId, usn);
+
+        btn.textContent = "Triggering Verification...";
 
         const payload = {
           sheetId: activeSheetId,
@@ -298,7 +322,7 @@
           teamMembers,
           expectedUpiId: activeExpectedUpiId,
           expectedFee: activeExpectedFee,
-          screenshotLink: screenshotDataUrl
+          screenshotLink
         };
 
         const res = await fetch("/api/trigger", {
@@ -313,7 +337,7 @@
         resultEl.className = "mt-5 p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-200 text-sm";
         resultEl.innerHTML = `
           <p class="font-bold text-emerald-300">Registration Submitted!</p>
-          <p class="text-xs mt-1">Verification is running. Confirmation will be sent to <strong>${payload.email}</strong> shortly.</p>
+          <p class="text-xs mt-1">Receipt uploaded and verification is running. Confirmation will be sent to <strong>${payload.email}</strong> shortly.</p>
         `;
         resultEl.classList.remove("hidden");
 
@@ -445,6 +469,7 @@
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
+            action: "createEvent",
             eventCode,
             eventName,
             sheetId: activeSheetId,

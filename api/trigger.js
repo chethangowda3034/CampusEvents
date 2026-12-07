@@ -13,11 +13,18 @@ export default async function handler(req, res) {
         participantName: body.participantName || '',
         usn: body.usn || '',
         email: body.email || '',
-        teamMembers: body.teamMembers || '1',
+        teamMembers: String(body.teamMembers || '1'),
         expectedUpiId: body.expectedUpiId || '',
-        expectedFee: body.expectedFee || '',
+        expectedFee: String(body.expectedFee || ''),
         screenshotLink: body.screenshotLink || '',
       };
+
+  const inputArgumentsStr = JSON.stringify(payload);
+  if (inputArgumentsStr.length > 10000) {
+    return res.status(400).json({
+      error: `InputArguments length (${inputArgumentsStr.length}) exceeds UiPath's 10,000-character limit.`
+    });
+  }
 
   const ORG = process.env.UIPATH_ORG_NAME;
   const TENANT = process.env.UIPATH_TENANT_NAME;
@@ -59,16 +66,25 @@ export default async function handler(req, res) {
             ReleaseKey: RELEASE_KEY,
             Strategy: 'ModernJobsCount',
             JobsCount: 1,
-            InputArguments: JSON.stringify(payload),
+            InputArguments: inputArgumentsStr,
           },
         }),
       }
     );
 
     const data = await response.json();
-    if (!response.ok) return res.status(response.status).json(data);
+    if (!response.ok) {
+      return res.status(response.status).json({
+        error: data.message || data.error || 'UiPath StartJobs request failed',
+        details: data,
+      });
+    }
 
-    return res.status(200).json({ success: true, jobId: data.value?.[0]?.Key });
+    return res.status(200).json({
+      success: true,
+      jobId: data.value?.[0]?.Key,
+      value: data.value,
+    });
   } catch (err) {
     return res.status(500).json({ error: err.message });
   }
