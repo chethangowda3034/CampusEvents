@@ -3,8 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f7f6f0">
+  <meta name="theme-color" content="#fff7e6">
   <title>CampusEvents | Event registration</title>
+  <script src="/theme.js"></script>
   <link rel="stylesheet" href="/portal.css">
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="/portal.js" defer></script>
@@ -16,6 +17,9 @@
       <button type="button" id="tabJoin" aria-controls="joinSection" aria-current="page" onclick="showSection('joinSection')">Registration</button>
       <button type="button" id="tabHost" aria-controls="hostSection" onclick="showSection('hostSection')">Organizer</button>
     </nav>
+    <button id="themeToggle" class="theme-toggle" type="button" aria-pressed="false">
+      <span class="switch" aria-hidden="true"></span>Dark mode
+    </button>
   </div></header>
   <main>
     <section id="joinSection" aria-labelledby="joinTitle">
