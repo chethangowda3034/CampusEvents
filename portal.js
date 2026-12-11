@@ -1,16 +1,10 @@
 function showSection(id) {
-      ["joinSection", "hostSection"].forEach((s) => {
-        document.getElementById(s).classList.toggle("hidden", s !== id);
-      });
-
-      const isJoin = id === "joinSection";
-      document.getElementById("tabJoin").className = isJoin
-        ? "py-2.5 text-sm font-semibold rounded-lg bg-indigo-600 text-white transition"
-        : "py-2.5 text-sm font-semibold rounded-lg text-slate-400 hover:text-white transition";
-      document.getElementById("tabHost").className = !isJoin
-        ? "py-2.5 text-sm font-semibold rounded-lg bg-indigo-600 text-white transition"
-        : "py-2.5 text-sm font-semibold rounded-lg text-slate-400 hover:text-white transition";
-    }
+  const join = id === "joinSection";
+  el("joinSection").classList.toggle("hidden", !join);
+  el("hostSection").classList.toggle("hidden", join);
+  el(join ? "tabHost" : "tabJoin").removeAttribute("aria-current");
+  el(join ? "tabJoin" : "tabHost").setAttribute("aria-current", "page");
+}
 
 function compressImageToDataUrl(file, maxWidth = 1000, quality = 0.8) {
       return new Promise((resolve, reject) => {
@@ -59,7 +53,7 @@ function resetEvent() {
   lookupVersion++;
   eventCode = "";
   el("regForm").inert = true;
-  el("regForm").classList.add("opacity-50", "pointer-events-none");
+
   el("eventBanner").classList.add("hidden");
   el("joinStatus").textContent = "";
 }
@@ -80,7 +74,7 @@ async function lookupJoinCode() {
     el("bannerUpi").textContent = data.expectedUpiId;
     el("eventBanner").classList.remove("hidden");
     el("regForm").inert = false;
-    el("regForm").classList.remove("opacity-50", "pointer-events-none");
+
     message("joinStatus", "Event found.");
   } catch (error) {
     if (version === lookupVersion) message("joinStatus", error.message);
@@ -95,9 +89,10 @@ async function submitRegistration() {
     body[field] = el(field).value.trim();
     if (!body[field] || !el(field).reportValidity()) return message("regResult", "Check your registration details.");
   }
-  const file = el("receiptFile").files[0];
-  body.receiptUrl = el("receiptUrl").value.trim();
+  const file = el("receiptFile").disabled ? null : el("receiptFile").files[0];
+  body.receiptUrl = el("receiptUrl").disabled ? "" : el("receiptUrl").value.trim();
   if (Boolean(file) === Boolean(body.receiptUrl)) return message("regResult", "Choose one receipt: a Drive link or an image.");
+  delete el("regResult").dataset.result;
   btn.disabled = true;
   try {
     message("regResult", "Saving your receipt…");
@@ -110,7 +105,9 @@ async function submitRegistration() {
       try { outcome = await request("/api/status", {ticket: result.ticket}); }
       catch { continue; }
       if (["FAILED", "VERIFIED"].includes(outcome.status)) {
-        message("regResult", outcome.status + ": " + outcome.remarks);
+        el("regResult").dataset.result = outcome.status;
+        const label = outcome.status === "VERIFIED" ? "Receipt verified" : "Receipt verification failed";
+        message("regResult", label + ". " + (outcome.remarks || ""));
         return;
       }
     }
@@ -151,8 +148,16 @@ async function createCampusEvent() {
 }
 
 el("joinCodeInput").addEventListener("input", resetEvent);
-el("joinCodeInput").addEventListener("keydown", event => {
-  if (event.key === "Enter") lookupJoinCode();
+document.querySelectorAll('input[name="method"]').forEach(radio => {
+  radio.addEventListener("change", () => {
+    const useLink = radio.value === "link";
+    el("linkFields").hidden = !useLink;
+    el("fileFields").hidden = useLink;
+    el("receiptUrl").disabled = !useLink;
+    el("receiptUrl").required = useLink;
+    el("receiptFile").disabled = useLink;
+    el("receiptFile").required = !useLink;
+  });
 });
 const initialCode = new URLSearchParams(location.search).get("code");
 if (initialCode) {
