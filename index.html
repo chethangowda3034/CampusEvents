@@ -72,7 +72,7 @@
       </div>
 
       <!-- Registration Container -->
-      <div id="regForm" class="space-y-4 opacity-50 pointer-events-none transition">
+      <div inert id="regForm" class="space-y-4 opacity-50 pointer-events-none transition">
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label for="participantName" class="block text-xs font-medium text-slate-300 mb-1">Participant Full Name *</label>
@@ -96,7 +96,10 @@
         </div>
 
         <div>
-          <label for="receiptFile" class="block text-xs font-medium text-slate-300 mb-1">Upload UPI Payment Screenshot *</label>
+          <label for="receiptUrl" class="block text-sm mb-1">Google Drive receipt link</label>
+          <input id="receiptUrl" type="url" placeholder="https://drive.google.com/file/d/..." class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2">
+          <p class="text-xs text-slate-400 mt-1 mb-4">Paste a JPG or PNG link that opens without signing in, or upload the image below.</p>
+          <label for="receiptFile" class="block text-xs font-medium text-slate-300 mb-1">Or upload a receipt image</label>
           <input id="receiptFile" type="file" accept="image/*" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-slate-300 file:mr-4 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-indigo-600 file:text-white hover:file:bg-indigo-500" />
         </div>
 
@@ -118,7 +121,7 @@
       <div class="mb-5">
         <h2 class="text-lg font-bold text-white">Create New Event & Generate 6-Digit Code</h2>
         <p class="text-xs text-slate-400 mt-1">
-          Creates your Google Sheet & Drive folder, grants Editor access to the verification bot, and issues a 6-digit event code.
+          Create an event code, a receipt folder and a registration ledger. Sign in with Google to receive access to your ledger.
         </p>
       </div>
 
@@ -139,371 +142,14 @@
           </div>
         </div>
 
-        <div>
-          <label for="hostEmail" class="block text-xs font-medium text-slate-300 mb-1">Organizer Email *</label>
-          <input id="hostEmail" type="email" autocomplete="email" placeholder="organizer@sitmng.ac.in" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-500" />
-        </div>
-
-        <button
-          id="createEventBtn"
-          type="button"
-          onclick="createCampusEvent()"
-          class="w-full py-3 bg-indigo-600 hover:bg-indigo-500 rounded-xl font-semibold text-sm text-white shadow-lg transition"
-        >
-          Connect Google & Generate 6-Digit Event Code
-        </button>
+        <div id="hostSignIn"></div>
+        <button id="createEventBtn" type="button" onclick="createCampusEvent()" class="w-full rounded-xl py-3 bg-indigo-600">Create event</button>
       </div>
 
       <div id="hostStatus" class="hidden mt-5 p-4 rounded-xl bg-slate-950 border border-slate-800 text-sm"></div>
     </section>
   </div>
 
-  <script>
-    const GOOGLE_CLIENT_ID = "97593968816-2di55vc32nk7d1n9gmhajlsjq7tg5uvt.apps.googleusercontent.com";
-    const BOT_SERVICE_EMAIL = "chethangowda2430@gmail.com";
-
-    let googleAccessToken = null;
-    let activeSheetId = "";
-    let activeFolderId = "";
-    let activeExpectedUpiId = "";
-    let activeExpectedFee = "";
-
-    function showSection(id) {
-      ["joinSection", "hostSection"].forEach((s) => {
-        document.getElementById(s).classList.toggle("hidden", s !== id);
-      });
-
-      const isJoin = id === "joinSection";
-      document.getElementById("tabJoin").className = isJoin
-        ? "py-2.5 text-sm font-semibold rounded-lg bg-indigo-600 text-white transition"
-        : "py-2.5 text-sm font-semibold rounded-lg text-slate-400 hover:text-white transition";
-      document.getElementById("tabHost").className = !isJoin
-        ? "py-2.5 text-sm font-semibold rounded-lg bg-indigo-600 text-white transition"
-        : "py-2.5 text-sm font-semibold rounded-lg text-slate-400 hover:text-white transition";
-    }
-
-    window.addEventListener("DOMContentLoaded", () => {
-      const params = new URLSearchParams(window.location.search);
-      const codeParam = params.get("code");
-      if (codeParam && /^\d{6}$/.test(codeParam.trim())) {
-        document.getElementById("joinCodeInput").value = codeParam.trim();
-        lookupJoinCode();
-      }
-    });
-
-    async function lookupJoinCode() {
-      const code = document.getElementById("joinCodeInput").value.trim();
-      const statusEl = document.getElementById("joinStatus");
-      const bannerEl = document.getElementById("eventBanner");
-      const formEl = document.getElementById("regForm");
-
-      if (!/^\d{6}$/.test(code)) {
-        statusEl.textContent = "Please enter a valid 6-digit numeric event code.";
-        statusEl.className = "mt-2 text-xs text-rose-400 break-all";
-        return;
-      }
-
-      statusEl.textContent = `Looking up event code ${code}...`;
-      statusEl.className = "mt-2 text-xs text-indigo-300 break-all";
-
-      try {
-        const res = await fetch(`/api/event?code=${encodeURIComponent(code)}`);
-        const data = await res.json();
-
-        if (!data.found) {
-          activeSheetId = "";
-          activeFolderId = "";
-          activeExpectedUpiId = "";
-          activeExpectedFee = "";
-          bannerEl.classList.add("hidden");
-          formEl.classList.add("opacity-50", "pointer-events-none");
-          statusEl.textContent = "No event found for that 6-digit code.";
-          statusEl.className = "mt-2 text-xs text-rose-400 break-all";
-          return;
-        }
-
-        activeSheetId = String(data.sheetId || "").trim();
-        activeFolderId = String(data.folderId || "").trim();
-        activeExpectedUpiId = String(data.expectedUpiId || "").trim();
-        activeExpectedFee = String(data.expectedFee || "").trim();
-
-        document.getElementById("bannerEventName").textContent = data.eventName || `Event #${code}`;
-        document.getElementById("bannerFee").textContent = activeExpectedFee || "0";
-        document.getElementById("bannerUpi").textContent = activeExpectedUpiId || "N/A";
-
-        bannerEl.classList.remove("hidden");
-        formEl.classList.remove("opacity-50", "pointer-events-none");
-        statusEl.textContent = `Loaded "${data.eventName}" — ready to register.`;
-        statusEl.className = "mt-2 text-xs text-emerald-400 break-all";
-      } catch (err) {
-        statusEl.textContent = `Lookup error: ${err.message}`;
-        statusEl.className = "mt-2 text-xs text-rose-400 break-all";
-      }
-    }
-
-    function compressImageToDataUrl(file, maxWidth = 1000, quality = 0.8) {
-      return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = (e) => {
-          const img = new Image();
-          img.onload = () => {
-            const canvas = document.createElement("canvas");
-            const scale = Math.min(1, maxWidth / img.width);
-            canvas.width = Math.round(img.width * scale);
-            canvas.height = Math.round(img.height * scale);
-            const ctx = canvas.getContext("2d");
-            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-            resolve(canvas.toDataURL("image/jpeg", quality));
-          };
-          img.onerror = reject;
-          img.src = e.target.result;
-        };
-        reader.onerror = reject;
-        reader.readAsDataURL(file);
-      });
-    }
-
-    async function uploadReceiptToDrive(file, folderId, usn) {
-      const dataUrl = await compressImageToDataUrl(file, 1000, 0.8);
-      const base64Image = dataUrl.split(",")[1] || "";
-
-      const res = await fetch("/api/event", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: "uploadReceipt",
-          folderId,
-          usn,
-          mimeType: "image/jpeg",
-          base64Image
-        })
-      });
-
-      const data = await res.json();
-      if (!res.ok || !data.success || !data.screenshotLink) {
-        throw new Error(data.error || "Failed to upload receipt to Google Drive");
-      }
-      return data.screenshotLink;
-    }
-
-    async function submitRegistration() {
-      const btn = document.getElementById("submitRegBtn");
-      const resultEl = document.getElementById("regResult");
-
-      const participantName = document.getElementById("participantName").value.trim();
-      const usn = document.getElementById("usn").value.trim().toUpperCase();
-      const email = document.getElementById("email").value.trim();
-      const teamMembers = String(document.getElementById("teamMembers").value || "1");
-      const fileInput = document.getElementById("receiptFile");
-
-      if (!activeSheetId) return;
-      if (!participantName || !usn || !email || !fileInput.files || !fileInput.files[0]) {
-        resultEl.className = "mt-5 p-4 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-200 text-sm";
-        resultEl.textContent = "Please fill in all fields and attach your UPI payment screenshot.";
-        resultEl.classList.remove("hidden");
-        return;
-      }
-
-      btn.disabled = true;
-      btn.textContent = "Uploading Receipt to Drive...";
-      resultEl.classList.add("hidden");
-
-      try {
-        const screenshotLink = await uploadReceiptToDrive(fileInput.files[0], activeFolderId, usn);
-
-        btn.textContent = "Triggering Verification...";
-
-        const payload = {
-          sheetId: activeSheetId,
-          folderId: activeFolderId,
-          participantName,
-          usn,
-          email,
-          teamMembers,
-          expectedUpiId: activeExpectedUpiId,
-          expectedFee: activeExpectedFee,
-          screenshotLink
-        };
-
-        const res = await fetch("/api/trigger", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload)
-        });
-
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || "Trigger failed");
-
-        resultEl.className = "mt-5 p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-200 text-sm";
-        resultEl.innerHTML = `
-          <p class="font-bold text-emerald-300">Registration Submitted!</p>
-          <p class="text-xs mt-1">Receipt uploaded and verification is running. Confirmation will be sent to <strong>${payload.email}</strong> shortly.</p>
-        `;
-        resultEl.classList.remove("hidden");
-
-        document.getElementById("participantName").value = "";
-        document.getElementById("usn").value = "";
-        document.getElementById("email").value = "";
-        document.getElementById("teamMembers").value = "1";
-        fileInput.value = "";
-      } catch (err) {
-        resultEl.className = "mt-5 p-4 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-200 text-sm";
-        resultEl.textContent = `Submission failed: ${err.message}`;
-        resultEl.classList.remove("hidden");
-      } finally {
-        btn.disabled = false;
-        btn.textContent = "Submit Registration & Verify Payment";
-      }
-    }
-
-    function requestGoogleToken() {
-      return new Promise((resolve, reject) => {
-        if (!window.google || !google.accounts || !google.accounts.oauth2) {
-          reject(new Error("Google Identity Services script failed to load. Check ad-blockers or refresh."));
-          return;
-        }
-
-        const client = google.accounts.oauth2.initTokenClient({
-          client_id: GOOGLE_CLIENT_ID,
-          scope: "https://www.googleapis.com/auth/spreadsheets https://www.googleapis.com/auth/drive.file",
-          error_callback: (err) => {
-            reject(new Error(err?.message || "Google sign-in popup was closed or blocked."));
-          },
-          callback: (tokenResponse) => {
-            if (tokenResponse && tokenResponse.access_token) {
-              googleAccessToken = tokenResponse.access_token;
-              resolve(tokenResponse.access_token);
-            } else {
-              reject(new Error(tokenResponse?.error || "No access token returned by Google."));
-            }
-          }
-        });
-
-        client.requestAccessToken({ prompt: "consent" });
-      });
-    }
-
-    async function createCampusEvent() {
-      const btn = document.getElementById("createEventBtn");
-      const statusEl = document.getElementById("hostStatus");
-
-      const eventName = document.getElementById("hostEventName").value.trim();
-      const expectedUpiId = document.getElementById("hostUpiId").value.trim();
-      const expectedFee = document.getElementById("hostFee").value.trim();
-      const organizerEmail = document.getElementById("hostEmail").value.trim();
-
-      statusEl.classList.remove("hidden");
-
-      if (!eventName || !expectedUpiId || !expectedFee || !organizerEmail) {
-        statusEl.innerHTML = `<p class="text-rose-400 font-semibold">Please fill in all 4 fields before creating the event.</p>`;
-        return;
-      }
-
-      btn.disabled = true;
-      statusEl.innerHTML = `<p class="text-indigo-300">Step 1/4: Opening Google authorization...</p>`;
-
-      try {
-        const token = await requestGoogleToken();
-        const headers = {
-          Authorization: `Bearer ${token}`,
-          "Content-Type": "application/json"
-        };
-
-        statusEl.innerHTML = `<p class="text-indigo-300">Step 2/4: Creating Drive folder & Google Sheet...</p>`;
-        const folderRes = await fetch("https://www.googleapis.com/drive/v3/files", {
-          method: "POST",
-          headers,
-          body: JSON.stringify({
-            name: `${eventName} - Payment Receipts`,
-            mimeType: "application/vnd.google-apps.folder"
-          })
-        });
-        const folderData = await folderRes.json();
-        if (!folderRes.ok || !folderData.id) {
-          throw new Error(folderData.error?.message || "Failed to create Drive folder");
-        }
-        activeFolderId = folderData.id;
-
-        const sheetRes = await fetch("https://sheets.googleapis.com/v4/spreadsheets", {
-          method: "POST",
-          headers,
-          body: JSON.stringify({
-            properties: { title: `${eventName} - Registrations Ledger` },
-            sheets: [{ properties: { title: "Registrations" } }]
-          })
-        });
-        const sheetData = await sheetRes.json();
-        if (!sheetRes.ok || !sheetData.spreadsheetId) {
-          throw new Error(sheetData.error?.message || "Failed to create Google Sheet");
-        }
-        activeSheetId = sheetData.spreadsheetId;
-        activeExpectedUpiId = expectedUpiId;
-        activeExpectedFee = expectedFee;
-
-        await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${activeSheetId}/values/Registrations!A1:L1?valueInputOption=RAW`, {
-          method: "PUT",
-          headers,
-          body: JSON.stringify({
-            values: [[
-              "RegID", "Timestamp", "ParticipantName", "USN", "Email",
-              "TeamMembers", "ScreenshotLink", "UTR", "AmountPaid",
-              "PaymentTime", "Status", "Remarks"
-            ]]
-          })
-        });
-
-        statusEl.innerHTML = `<p class="text-indigo-300">Step 3/4: Sharing sheet with verification bot...</p>`;
-        await fetch(`https://www.googleapis.com/drive/v3/files/${activeSheetId}/permissions`, {
-          method: "POST",
-          headers,
-          body: JSON.stringify({
-            role: "writer",
-            type: "user",
-            emailAddress: BOT_SERVICE_EMAIL
-          })
-        });
-
-        statusEl.innerHTML = `<p class="text-indigo-300">Step 4/4: Generating 6-digit event code...</p>`;
-        const eventCode = String(Math.floor(100000 + Math.random() * 900000));
-        const regRes = await fetch("/api/event", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            action: "createEvent",
-            eventCode,
-            eventName,
-            sheetId: activeSheetId,
-            folderId: activeFolderId,
-            expectedUpiId: activeExpectedUpiId,
-            expectedFee: activeExpectedFee,
-            organizerEmail
-          })
-        });
-        if (!regRes.ok) {
-          const errText = await regRes.text();
-          throw new Error(errText || "Failed to register 6-digit event code");
-        }
-
-        const shareUrl = `${window.location.origin}/?code=${eventCode}`;
-        statusEl.innerHTML = `
-          <div class="space-y-3">
-            <p class="text-emerald-400 font-bold">Event Created & Code Registered!</p>
-            <div class="p-3 rounded-xl bg-slate-900 border border-indigo-500/40 text-center">
-              <p class="text-xs text-slate-400 uppercase">6-Digit Event Code</p>
-              <p class="text-3xl font-mono font-extrabold text-indigo-300 tracking-widest mt-1 select-all">${eventCode}</p>
-            </div>
-            <div class="text-xs text-slate-300 space-y-1">
-              <p><strong>Share Link:</strong> <a href="${shareUrl}" class="text-indigo-400 underline break-all">${shareUrl}</a></p>
-              <p><strong>Sheet:</strong> <a href="https://docs.google.com/spreadsheets/d/${activeSheetId}/edit" target="_blank" class="text-emerald-400 underline">Open Ledger</a></p>
-            </div>
-          </div>
-        `;
-      } catch (err) {
-        statusEl.innerHTML = `<p class="text-rose-400 font-semibold">Error: ${err.message}</p>`;
-      } finally {
-        btn.disabled = false;
-      }
-    }
-  </script>
+  <script src="/portal.js" defer></script>
 </body>
 </html>
