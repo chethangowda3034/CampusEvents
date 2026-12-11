@@ -41,9 +41,22 @@ legend { margin-bottom: 16px; }
 .notice[data-result="FAILED"] { border-color: #973d2e; background: #f6ece7; }
 a { color: var(--green); }
 .hidden, [hidden], #regForm[inert] { display: none; }
-@media (max-width: 540px) {
-  .header-inner { padding: 12px 20px 0; align-items: start; flex-direction: column; gap: 2px; }
-  nav button { padding: 10px 0 9px; }
-  .fields { grid-template-columns: 1fr; }
-  .primary { padding-inline: 14px; }
+@media (max-width: 600px) {
+  .header-inner { padding: 12px 16px 0; align-items: start; flex-direction: column; gap: 4px; }
+  nav { width: 100%; gap: 0; }
+  nav button { flex: 1; min-height: 44px; padding: 8px 4px; }
+  main { width: calc(100% - 32px); margin: 28px auto 40px; }
+  .intro { margin-bottom: 20px; }
+  .lookup, #hostForm, #regForm { padding: 18px 16px; }
+  .fields { grid-template-columns: minmax(0, 1fr); }
+  input:not([type="radio"]) { font-size: 16px; min-height: 46px; }
+  .primary { min-height: 46px; width: 100%; padding-inline: 14px; }
+  .methods { gap: 3px 16px; margin-bottom: 6px; }
+  .methods label { min-height: 44px; cursor: pointer; }
+  dl > div { max-width: 100%; }
+  #hostStatus a { display: inline-flex; align-items: center; min-height: 44px; }
+}
+@media (max-width: 380px) {
+  .code-row { grid-template-columns: minmax(0, 1fr); }
+  .methods { column-gap: 10px; }
 }
